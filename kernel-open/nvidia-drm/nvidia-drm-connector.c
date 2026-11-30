@@ -440,8 +440,16 @@ __nv_drm_connector_atomic_check(struct drm_connector *connector,
     req_config->flags.hdrInfoFrameChanged =
         !drm_connector_atomic_hdr_metadata_equal(old_connector_state,
                                                  new_connector_state);
+    /*
+     * orin-lineage: drm_hwcomposer always sets a zeroed blob (static type 1, EOTF 0 = traditional gamma SDR) on
+     * non-HDR sinks. Enabling the HDR infoframe override for it makes NVKMS reject the modeset
+     * (INVALID_FLIP: "dpy not HDR capable"). An SDR-EOTF blob means no HDR signalling, as in i915/amdgpu.
+     */
     if (new_connector_state->hdr_output_metadata &&
-        new_connector_state->hdr_output_metadata->data) {
+        new_connector_state->hdr_output_metadata->data &&
+        ((struct hdr_output_metadata *)
+             new_connector_state->hdr_output_metadata->data)->hdmi_metadata_type1.eotf !=
+            HDMI_EOTF_TRADITIONAL_GAMMA_SDR) {
 
         /*
          * Note that HDMI definitions are used here even though we might not
